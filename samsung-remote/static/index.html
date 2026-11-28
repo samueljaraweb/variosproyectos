@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#111318">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Control Samsung</title>
+<style>
+  :root {
+    --bg: #0c0d10; --body: #1a1c22; --btn: #2a2d36; --btn-hi: #3a3e4a;
+    --txt: #e8e9ee; --dim: #8b8f9c; --accent: #4c8dff; --power: #e5484d;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--txt);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { display: flex; justify-content: center; padding: 16px; min-height: 100vh;
+    user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  .remote { width: 100%; max-width: 340px; background: var(--body); border-radius: 36px;
+    padding: 22px 20px 28px; box-shadow: 0 20px 60px #000a, inset 0 1px 0 #ffffff10;
+    display: flex; flex-direction: column; gap: 18px; }
+  .top { display: flex; align-items: center; justify-content: space-between; }
+  .status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--dim); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #555; transition: background .3s; }
+  .dot.on { background: #3ecf6e; box-shadow: 0 0 8px #3ecf6e; }
+  button { font: inherit; color: var(--txt); background: var(--btn); border: 0; border-radius: 14px;
+    height: 48px; cursor: pointer; display: grid; place-items: center; font-size: 15px;
+    transition: transform .06s, background .15s; }
+  button:active, button.pressed { transform: scale(.94); background: var(--btn-hi); }
+  button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2;
+    stroke-linecap: round; stroke-linejoin: round; }
+  .power { width: 52px; height: 52px; border-radius: 50%; background: var(--power); }
+  .power:active { background: #ff6369; }
+  .row { display: grid; gap: 10px; }
+  .r3 { grid-template-columns: repeat(3, 1fr); }
+  .r4 { grid-template-columns: repeat(4, 1fr); }
+  .small { font-size: 13px; color: var(--dim); }
+  .dpad { position: relative; width: 220px; height: 220px; margin: 4px auto; border-radius: 50%;
+    background: var(--btn); box-shadow: inset 0 2px 8px #0008; }
+  .dpad button { position: absolute; background: transparent; width: 70px; height: 70px; border-radius: 50%; }
+  .dpad button:active { background: #ffffff14; }
+  .dpad .up { top: 0; left: 75px; } .dpad .down { bottom: 0; left: 75px; }
+  .dpad .left { left: 0; top: 75px; } .dpad .right { right: 0; top: 75px; }
+  .dpad .ok { top: 60px; left: 60px; width: 100px; height: 100px; background: var(--btn-hi);
+    font-weight: 600; letter-spacing: 1px; }
+  .rockers { display: grid; grid-template-columns: 64px 1fr 64px; gap: 10px; align-items: center; }
+  .rocker { display: flex; flex-direction: column; background: var(--btn); border-radius: 32px; overflow: hidden; }
+  .rocker button { background: transparent; border-radius: 0; height: 56px; font-size: 22px; }
+  .rocker span { text-align: center; font-size: 11px; color: var(--dim); padding: 2px 0; }
+  .mid { display: grid; gap: 10px; }
+  .apps button { font-size: 12px; font-weight: 700; height: 40px; }
+  .netflix { background: #e50914; } .youtube { background: #ff0033; }
+  .prime { background: #00a8e1; } .disney { background: #113ccf; }
+  .colors button { height: 26px; }
+  .red { background: #c0392b; } .green { background: #27ae60; }
+  .yellow { background: #d4ac0d; } .blue { background: #2e6fd8; }
+  .text { display: flex; gap: 8px; }
+  .text input { flex: 1; min-width: 0; background: var(--btn); border: 0; border-radius: 14px; color: var(--txt);
+    padding: 0 14px; font: inherit; font-size: 15px; height: 44px; user-select: text; }
+  .text button { padding: 0 16px; height: 44px; background: var(--accent); }
+  details summary { cursor: pointer; color: var(--dim); font-size: 13px; text-align: center; list-style: none; }
+  details[open] summary { margin-bottom: 12px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(80px);
+    background: #2b1416; color: #ffb4b6; padding: 10px 16px; border-radius: 12px; font-size: 13px;
+    max-width: calc(100% - 32px); transition: transform .25s, opacity .25s; opacity: 0; pointer-events: none; }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+</style>
+</head>
+<body>
+<main class="remote">
+  <div class="top">
+    <div class="status"><span class="dot" id="dot"></span><span id="statusText">Conectando…</span></div>
+    <button class="power" id="power" aria-label="Encender / apagar">
+      <svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>
+    </button>
+  </div>
+
+  <div class="row r4">
+    <button class="small" data-key="KEY_SOURCE">Fuente</button>
+    <button class="small" data-key="KEY_MENU">Menú</button>
+    <button class="small" data-key="KEY_INFO">Info</button>
+    <button class="small" data-key="KEY_GUIDE">Guía</button>
+  </div>
+
+  <div class="dpad">
+    <button class="up" data-key="KEY_UP" data-repeat aria-label="Arriba"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
+    <button class="left" data-key="KEY_LEFT" data-repeat aria-label="Izquierda"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+    <button class="ok" data-key="KEY_ENTER">OK</button>
+    <button class="right" data-key="KEY_RIGHT" data-repeat aria-label="Derecha"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+    <button class="down" data-key="KEY_DOWN" data-repeat aria-label="Abajo"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  </div>
+
+  <div class="row r3">
+    <button data-key="KEY_RETURN" aria-label="Atrás"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+    <button data-key="KEY_HOME" aria-label="Inicio"><svg viewBox="0 0 24 24"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/></svg></button>
+    <button data-key="KEY_EXIT" class="small">Salir</button>
+  </div>
+
+  <div class="rockers">
+    <div class="rocker">
+      <button data-key="KEY_VOLUP" data-repeat aria-label="Subir volumen">+</button>
+      <span>VOL</span>
+      <button data-key="KEY_VOLDOWN" data-repeat aria-label="Bajar volumen">−</button>
+    </div>
+    <div class="mid">
+      <button data-key="KEY_MUTE" aria-label="Silenciar"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></svg></button>
+      <button data-key="KEY_PLAY" aria-label="Reproducir"><svg viewBox="0 0 24 24"><path d="m7 4 13 8-13 8z"/></svg></button>
+      <button data-key="KEY_PAUSE" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+    </div>
+    <div class="rocker">
+      <button data-key="KEY_CHUP" data-repeat aria-label="Canal siguiente">⌃</button>
+      <span>CH</span>
+      <button data-key="KEY_CHDOWN" data-repeat aria-label="Canal anterior">⌄</button>
+    </div>
+  </div>
+
+  <div class="row r4">
+    <button data-key="KEY_REWIND" data-repeat aria-label="Retroceder"><svg viewBox="0 0 24 24"><path d="m11 19-9-7 9-7zM22 19l-9-7 9-7z"/></svg></button>
+    <button data-key="KEY_STOP" aria-label="Detener"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></svg></button>
+    <button data-key="KEY_FF" data-repeat aria-label="Adelantar"><svg viewBox="0 0 24 24"><path d="m13 19 9-7-9-7zM2 19l9-7-9-7z"/></svg></button>
+    <button data-key="KEY_PRECH" class="small">Previo</button>
+  </div>
+
+  <div class="row r4 apps">
+    <button class="netflix" data-app="netflix">NETFLIX</button>
+    <button class="youtube" data-app="youtube">YouTube</button>
+    <button class="prime" data-app="prime">prime</button>
+    <button class="disney" data-app="disney">Disney+</button>
+  </div>
+
+  <details>
+    <summary>Teclado numérico y más ▾</summary>
+    <div class="row r3" style="margin-bottom:10px">
+      <button data-key="KEY_1">1</button><button data-key="KEY_2">2</button><button data-key="KEY_3">3</button>
+      <button data-key="KEY_4">4</button><button data-key="KEY_5">5</button><button data-key="KEY_6">6</button>
+      <button data-key="KEY_7">7</button><button data-key="KEY_8">8</button><button data-key="KEY_9">9</button>
+      <button data-key="KEY_TTX_MIX" class="small">TTX</button><button data-key="KEY_0">0</button><button data-key="KEY_CH_LIST" class="small">Lista</button>
+    </div>
+    <div class="row r4 colors" style="margin-bottom:10px">
+      <button class="red" data-key="KEY_RED" aria-label="Rojo"></button>
+      <button class="green" data-key="KEY_GREEN" aria-label="Verde"></button>
+      <button class="yellow" data-key="KEY_YELLOW" aria-label="Amarillo"></button>
+      <button class="blue" data-key="KEY_BLUE" aria-label="Azul"></button>
+    </div>
+    <form class="text" id="textForm">
+      <input id="textInput" placeholder="Escribir en la TV…" autocomplete="off">
+      <button type="submit">Enviar</button>
+    </form>
+  </details>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  let toastTimer;
+  function toast(msg) {
+    $("toast").textContent = msg;
+    $("toast").classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $("toast").classList.remove("show"), 3000);
+  }
+
+  async function api(path, body) {
+    try {
+      const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify(body || {}) });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || r.statusText);
+      return data;
+    } catch (e) { toast(e.message); throw e; }
+  }
+
+  const sendKey = (key) => { navigator.vibrate?.(15); return api("/api/key", { key }).catch(() => {}); };
+
+  // Teclas: clic simple; las marcadas con data-repeat se repiten al mantener presionado.
+  document.querySelectorAll("[data-key]").forEach((btn) => {
+    const key = btn.dataset.key;
+    let delayT, repeatT;
+    const stop = () => { clearTimeout(delayT); clearInterval(repeatT); btn.classList.remove("pressed"); };
+    btn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      btn.classList.add("pressed");
+      sendKey(key);
+      if (btn.hasAttribute("data-repeat")) {
+        delayT = setTimeout(() => { repeatT = setInterval(() => sendKey(key), 180); }, 450);
+      }
+    });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => btn.addEventListener(ev, stop));
+  });
+
+  document.querySelectorAll("[data-app]").forEach((btn) =>
+    btn.addEventListener("click", () => api("/api/app", { app: btn.dataset.app }).catch(() => {})));
+
+  $("power").addEventListener("click", async () => {
+    navigator.vibrate?.(30);
+    const r = await api("/api/power").catch(() => null);
+    if (r) { $("statusText").textContent = r.state === "encendiendo" ? "Encendiendo…" : "Apagando…"; setTimeout(refresh, 4000); }
+  });
+
+  $("textForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const text = $("textInput").value;
+    if (text) api("/api/text", { text }).then(() => ($("textInput").value = "")).catch(() => {});
+  });
+
+  // Atajos de teclado cuando se usa desde la PC.
+  const keymap = { ArrowUp: "KEY_UP", ArrowDown: "KEY_DOWN", ArrowLeft: "KEY_LEFT", ArrowRight: "KEY_RIGHT",
+    Enter: "KEY_ENTER", Backspace: "KEY_RETURN", Escape: "KEY_EXIT", h: "KEY_HOME", m: "KEY_MUTE",
+    "+": "KEY_VOLUP", "-": "KEY_VOLDOWN", PageUp: "KEY_CHUP", PageDown: "KEY_CHDOWN", " ": "KEY_PLAY" };
+  document.addEventListener("keydown", (e) => {
+    if (e.target.tagName === "INPUT") return;
+    const key = keymap[e.key] || (/^[0-9]$/.test(e.key) ? "KEY_" + e.key : null);
+    if (key) { e.preventDefault(); sendKey(key); }
+  });
+
+  async function refresh() {
+    try {
+      const s = await (await fetch("/api/status")).json();
+      $("dot").classList.toggle("on", s.on);
+      $("statusText").textContent = s.on ? "TV encendida" : "TV apagada";
+    } catch { $("dot").classList.remove("on"); $("statusText").textContent = "Sin servidor"; }
+  }
+  refresh();
+  setInterval(refresh, 10000);
+</script>
+</body>
+</html>
