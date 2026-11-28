@@ -17,6 +17,7 @@ import socket
 import ssl
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -167,6 +168,27 @@ class SamsungTV:
     def device_info(self) -> dict:
         """Información del equipo (modelo, nombre, MAC, estado) vía REST."""
         with urllib.request.urlopen(f"http://{self.host}:8001/api/v2/", timeout=self.timeout) as r:
+            return json.load(r)
+
+    # ---------- apps vía REST (sin emparejar / sin permiso) ----------
+    def launch_app_http(self, app_id: str) -> None:
+        """Abre una app por HTTP. No necesita token ni aceptar el aviso en la TV."""
+        app_id = APPS.get(app_id.lower(), app_id)
+        req = urllib.request.Request(
+            f"http://{self.host}:8001/api/v2/applications/{app_id}", method="POST")
+        try:
+            urllib.request.urlopen(req, timeout=self.timeout).close()
+        except urllib.error.HTTPError as e:
+            raise TVError(f"La TV no abrió la app (código {e.code}). "
+                          f"Puede que no esté instalada o que este modelo sí pida permiso.") from e
+        except OSError as e:
+            raise TVError(f"No se pudo conectar con la TV ({e}).") from e
+
+    def app_status(self, app_id: str) -> dict:
+        """Estado de una app (instalada, abierta…) por HTTP, sin permiso."""
+        app_id = APPS.get(app_id.lower(), app_id)
+        with urllib.request.urlopen(
+                f"http://{self.host}:8001/api/v2/applications/{app_id}", timeout=self.timeout) as r:
             return json.load(r)
 
 

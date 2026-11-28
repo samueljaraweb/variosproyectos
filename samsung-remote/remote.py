@@ -150,6 +150,10 @@ def main() -> None:
     a = sub.add_parser("app", help=f"abrir una app ({', '.join(APPS)} o un ID)")
     a.add_argument("app")
 
+    oa = sub.add_parser("openapp", help="abrir una app por HTTP (NO necesita emparejar ni permiso)")
+    oa.add_argument("app")
+    oa.add_argument("--host", help="IP de la TV (si no, usa la de config.json)")
+
     t = sub.add_parser("text", help="escribir texto en un campo de la TV")
     t.add_argument("text")
 
@@ -200,6 +204,12 @@ def main() -> None:
 
         elif args.cmd == "app":
             make_tv(cfg).launch_app(args.app)
+        elif args.cmd == "openapp":
+            host = args.host or cfg.get("host")
+            if not host:
+                sys.exit("Falta la IP de la TV. Usa: python remote.py openapp <app> --host <IP>")
+            SamsungTV(host).launch_app_http(args.app)
+            print(f"Abriendo {args.app} en la TV...")
         elif args.cmd == "text":
             make_tv(cfg).send_text(args.text)
         elif args.cmd == "power":

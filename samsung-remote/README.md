@@ -23,6 +23,15 @@ python remote.py power                  # enciende (Wake-on-LAN) o apaga
 python remote.py info                   # modelo, MAC, estado
 ```
 
+## Abrir apps sin emparejar (sin aceptar nada en la TV)
+
+Muchas TVs permiten **abrir apps por HTTP sin pedir permiso**. Útil si perdiste el control y no puedes aceptar el aviso de emparejamiento:
+```bash
+python remote.py openapp youtube --host 192.168.0.100   # netflix, prime, disney, spotify...
+python remote.py openapp 3201907018807 --host 192.168.0.100   # o un ID de app
+```
+Esto NO manda teclas (flechas, volumen, OK); solo abre la app. Dentro de algunas apps puedes navegar con lo que ofrezca la propia app.
+
 ## Encender la TV
 Apagar funciona siempre. Para **encender** se usa Wake-on-LAN, que necesita:
 - La MAC de la TV (se guarda sola en `setup` si la TV estaba encendida, o usa `--mac`).
