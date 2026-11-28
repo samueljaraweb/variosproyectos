@@ -23,6 +23,26 @@ python remote.py power                  # enciende (Wake-on-LAN) o apaga
 python remote.py info                   # modelo, MAC, estado
 ```
 
+## Qué se puede hacer SIN emparejar (sin control físico)
+
+¿Perdiste el control y no puedes aceptar el aviso de la TV? Primero averigua qué permite tu modelo:
+```bash
+python remote.py probe --host 192.168.0.100
+```
+Te dice qué canales responden sin permiso. Según el modelo, puedes tener:
+- **Abrir apps** (casi siempre): comando `openapp`.
+- **Volumen** por UPnP/DLNA (en varios modelos): comando `vol`.
+
+### Volumen sin emparejar (UPnP/DLNA)
+```bash
+python remote.py vol up   --host 192.168.0.100     # sube
+python remote.py vol down --host 192.168.0.100     # baja
+python remote.py vol 15   --host 192.168.0.100     # pone el volumen en 15
+python remote.py vol mute --host 192.168.0.100     # silencia
+python remote.py vol get  --host 192.168.0.100     # consulta el volumen
+```
+Esto usa un canal distinto (RenderingControl UPnP) que no pide permiso. **No todos los modelos lo exponen**; `probe` te lo confirma. Las flechas, OK, encender y los menús siguen necesitando emparejar.
+
 ## Abrir apps sin emparejar (sin aceptar nada en la TV)
 
 Muchas TVs permiten **abrir apps por HTTP sin pedir permiso**. Útil si perdiste el control y no puedes aceptar el aviso de emparejamiento:

@@ -154,6 +154,14 @@ def main() -> None:
     oa.add_argument("app")
     oa.add_argument("--host", help="IP de la TV (si no, usa la de config.json)")
 
+    vo = sub.add_parser("vol", help="volumen por UPnP/DLNA (NO necesita emparejar; no todos los modelos)")
+    vo.add_argument("accion", help="up, down, mute, unmute, un numero 0-100, o 'get'")
+    vo.add_argument("--host", help="IP de la TV (si no, usa la de config.json)")
+    vo.add_argument("--step", type=int, default=2, help="cuanto sube/baja con up/down")
+
+    pr = sub.add_parser("probe", help="detectar que se puede hacer sin emparejar")
+    pr.add_argument("--host", help="IP de la TV (si no, usa la de config.json)")
+
     t = sub.add_parser("text", help="escribir texto en un campo de la TV")
     t.add_argument("text")
 
@@ -210,6 +218,64 @@ def main() -> None:
                 sys.exit("Falta la IP de la TV. Usa: python remote.py openapp <app> --host <IP>")
             SamsungTV(host).launch_app_http(args.app)
             print(f"Abriendo {args.app} en la TV...")
+
+        elif args.cmd == "vol":
+            import upnp
+            host = args.host or cfg.get("host")
+            if not host:
+                sys.exit("Falta la IP de la TV. Usa: python remote.py vol <accion> --host <IP>")
+            try:
+                url = cfg.get("rc_url") or upnp.discover_control_url(host)
+                if url != cfg.get("rc_url"):
+                    cfg["rc_url"] = url
+                    cfg.setdefault("host", host)
+                    save_config(cfg)
+                a = args.accion.lower()
+                if a == "get":
+                    print(f"Volumen: {upnp.get_volume(url)}")
+                elif a == "mute":
+                    upnp.set_mute(url, True); print("Silenciado.")
+                elif a == "unmute":
+                    upnp.set_mute(url, False); print("Sonido activado.")
+                elif a in ("up", "down"):
+                    cur = upnp.get_volume(url)
+                    new = cur + args.step if a == "up" else cur - args.step
+                    upnp.set_volume(url, new)
+                    print(f"Volumen: {cur} -> {max(0, min(100, new))}")
+                elif a.isdigit():
+                    upnp.set_volume(url, int(a)); print(f"Volumen: {a}")
+                else:
+                    sys.exit("Accion no valida. Usa: up, down, mute, unmute, get, o un numero 0-100.")
+            except upnp.UPnPError as e:
+                sys.exit(f"Error: {e}")
+
+        elif args.cmd == "probe":
+            import upnp
+            host = args.host or cfg.get("host")
+            if not host:
+                sys.exit("Falta la IP de la TV. Usa: python remote.py probe --host <IP>")
+            print(f"Probando la TV en {host}...\n")
+            # 1) Info / encendida
+            try:
+                dev = SamsungTV(host).device_info().get("device", {})
+                print(f"[OK]  La TV responde: {dev.get('name')} ({dev.get('modelName')})")
+            except Exception:
+                print("[--]  La TV no responde por HTTP (¿apagada o IP equivocada?).")
+            # 2) Abrir apps
+            try:
+                SamsungTV(host).launch_app_http("youtube")
+                print("[OK]  Abrir apps SIN permiso: funciona (openapp).")
+            except TVError:
+                print("[--]  Abrir apps sin permiso: no disponible.")
+            # 3) Volumen UPnP
+            try:
+                url = upnp.discover_control_url(host)
+                v = upnp.get_volume(url)
+                print(f"[OK]  Volumen SIN permiso (UPnP): funciona. Volumen actual: {v} (comando vol).")
+                cfg["rc_url"] = url; cfg.setdefault("host", host); save_config(cfg)
+            except upnp.UPnPError:
+                print("[--]  Volumen sin permiso (UPnP): tu modelo no lo permite.")
+            print("\nLo demas (flechas, OK, encender, menus) necesita emparejar: python remote.py setup " + host)
         elif args.cmd == "text":
             make_tv(cfg).send_text(args.text)
         elif args.cmd == "power":
